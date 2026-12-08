@@ -35,6 +35,19 @@ const EMAIL_REGEX = /^(?!\.)(?!.*\.\.)([A-Z0-9_'+\-\.]*)[A-Z0-9_+-]@([A-Z0-9][A-
 const NAME_MAX_LENGTH = 60;
 const EMAIL_MAX_LENGTH = 254;
 
+// The PMS request check (class-validator isEmail) also caps the local part at 64 characters
+// and each domain label at 63, with no label starting or ending in "-"
+function isValidEmail(value: string): boolean {
+  if (!EMAIL_REGEX.test(value)) return false;
+  const [local, domain] = value.split("@");
+  return (
+    local.length <= 64 &&
+    domain
+      .split(".")
+      .every((label) => label.length <= 63 && !label.startsWith("-") && !label.endsWith("-"))
+  );
+}
+
 const PREFERRED_COUNTRY_CODES = ["972", "1", "44", "49", "33", "39", "34"];
 
 // Preferred codes first, then every other calling code, numerically
@@ -100,7 +113,7 @@ export default function BookingGuestDetailsForm({
       newErrors.email = t(lang, "guestDetailsInvalidEmail");
     } else if (email.trim().length > EMAIL_MAX_LENGTH) {
       newErrors.email = t(lang, "guestDetailsTooLong", { max: EMAIL_MAX_LENGTH });
-    } else if (!EMAIL_REGEX.test(email.trim())) {
+    } else if (!isValidEmail(email.trim())) {
       newErrors.email = t(lang, "guestDetailsInvalidEmail");
     }
 
