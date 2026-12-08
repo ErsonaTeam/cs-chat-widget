@@ -2,7 +2,12 @@
 
 import { useId, useState } from "react";
 import { motion } from "framer-motion";
-import { isValidPhoneNumber } from "libphonenumber-js";
+import {
+  getCountries,
+  getCountryCallingCode,
+  isValidPhoneNumber,
+  parsePhoneNumberFromString,
+} from "libphonenumber-js";
 import { Language, t, getLanguageConfig } from "@/utils/i18n";
 import {
   validatePhone,
@@ -25,19 +30,20 @@ interface BookingGuestDetailsFormProps {
   };
 }
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Same pattern as zod `.email()` (zod 3.25)
+const EMAIL_REGEX = /^(?!\.)(?!.*\.\.)([A-Z0-9_'+\-\.]*)[A-Z0-9_+-]@([A-Z0-9][A-Z0-9\-]*\.)+[A-Z]{2,}$/i;
 const NAME_MAX_LENGTH = 60;
 const EMAIL_MAX_LENGTH = 254;
 
+const PREFERRED_COUNTRY_CODES = ["972", "1", "44", "49", "33", "39", "34"];
+
+// Preferred codes first, then every other calling code, numerically
 const COUNTRY_CODES = [
-  { code: "972", label: "+972" },
-  { code: "1", label: "+1" },
-  { code: "44", label: "+44" },
-  { code: "49", label: "+49" },
-  { code: "33", label: "+33" },
-  { code: "39", label: "+39" },
-  { code: "34", label: "+34" },
-];
+  ...PREFERRED_COUNTRY_CODES,
+  ...[...new Set(getCountries().map((country) => getCountryCallingCode(country)))]
+    .filter((code) => !PREFERRED_COUNTRY_CODES.includes(code))
+    .sort((a, b) => Number(a) - Number(b)),
+].map((code) => ({ code, label: `+${code}` }));
 
 export default function BookingGuestDetailsForm({
   lang,
@@ -51,6 +57,10 @@ export default function BookingGuestDetailsForm({
   const lastNameId = `${idPrefix}-last-name`;
   const emailId = `${idPrefix}-email`;
   const phoneId = `${idPrefix}-phone`;
+  const firstNameErrorId = `${firstNameId}-error`;
+  const lastNameErrorId = `${lastNameId}-error`;
+  const emailErrorId = `${emailId}-error`;
+  const phoneErrorId = `${phoneId}-error`;
 
   const [initialPhone] = useState(() => splitStoredPhone(formData?.phone ?? ""));
   const countryOptions = COUNTRY_CODES.some((cc) => cc.code === initialPhone.countryCode)
@@ -94,14 +104,19 @@ export default function BookingGuestDetailsForm({
       newErrors.email = t(lang, "guestDetailsInvalidEmail");
     }
 
-    // Valid, and round-trips like a prefill: refuses a doubled dial code (e.g. +44 typed again under +44)
+    // Valid, and round-trips like a prefill: refuses a doubled dial code (e.g. +44 typed again under +44).
+    // +972 uses libphonenumber only (landlines too), not the mobile-only validatePhone.
+    // The input parsed under the selected code must give exactly the stored digits.
     const storedPhone = formatPhoneForStorage(phone, countryCode);
+    const parsedInput = parsePhoneNumberFromString(phone, { defaultCallingCode: countryCode });
     if (
       !phone.trim() ||
-      !validatePhone(phone, countryCode) ||
+      (countryCode !== "972" && !validatePhone(phone, countryCode)) ||
       !isStoredPhone(storedPhone) ||
       !isValidPhoneNumber(`+${storedPhone}`) ||
-      !splitStoredPhone(storedPhone).national
+      !splitStoredPhone(storedPhone).national ||
+      !parsedInput ||
+      `${parsedInput.countryCallingCode}${parsedInput.nationalNumber}` !== storedPhone
     ) {
       newErrors.phone = t(lang, "guestDetailsInvalidPhone");
     }
@@ -136,6 +151,7 @@ export default function BookingGuestDetailsForm({
     >
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="bg-white rounded-xl border border-primary/10 shadow-sm p-4 space-y-3"
       >
         {/* First Name */}
@@ -148,6 +164,9 @@ export default function BookingGuestDetailsForm({
           </label>
           <input
             id={firstNameId}
+            aria-required="true"
+            aria-invalid={!!errors.firstName}
+            aria-describedby={errors.firstName ? firstNameErrorId : undefined}
             type="text"
             autoComplete="given-name"
             maxLength={NAME_MAX_LENGTH}
@@ -163,7 +182,9 @@ export default function BookingGuestDetailsForm({
             placeholder={t(lang, "guestDetailsFirstNamePlaceholder")}
           />
           {errors.firstName && (
-            <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>
+            <p id={firstNameErrorId} role="alert" className="text-red-500 text-xs mt-1">
+              {errors.firstName}
+            </p>
           )}
         </div>
 
@@ -177,6 +198,9 @@ export default function BookingGuestDetailsForm({
           </label>
           <input
             id={lastNameId}
+            aria-required="true"
+            aria-invalid={!!errors.lastName}
+            aria-describedby={errors.lastName ? lastNameErrorId : undefined}
             type="text"
             autoComplete="family-name"
             maxLength={NAME_MAX_LENGTH}
@@ -192,7 +216,9 @@ export default function BookingGuestDetailsForm({
             placeholder={t(lang, "guestDetailsLastNamePlaceholder")}
           />
           {errors.lastName && (
-            <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>
+            <p id={lastNameErrorId} role="alert" className="text-red-500 text-xs mt-1">
+              {errors.lastName}
+            </p>
           )}
         </div>
 
@@ -206,6 +232,9 @@ export default function BookingGuestDetailsForm({
           </label>
           <input
             id={emailId}
+            aria-required="true"
+            aria-invalid={!!errors.email}
+            aria-describedby={errors.email ? emailErrorId : undefined}
             type="email"
             autoComplete="email"
             maxLength={EMAIL_MAX_LENGTH}
@@ -222,7 +251,9 @@ export default function BookingGuestDetailsForm({
             placeholder={t(lang, "guestDetailsEmailPlaceholder")}
           />
           {errors.email && (
-            <p className="text-red-500 text-xs mt-1">{errors.email}</p>
+            <p id={emailErrorId} role="alert" className="text-red-500 text-xs mt-1">
+              {errors.email}
+            </p>
           )}
         </div>
 
@@ -237,8 +268,12 @@ export default function BookingGuestDetailsForm({
           <div className="flex gap-2" dir="ltr">
             <select
               value={countryCode}
-              onChange={(e) => setCountryCode(e.target.value)}
+              onChange={(e) => {
+                setCountryCode(e.target.value);
+                setErrors((prev) => ({ ...prev, phone: "" }));
+              }}
               disabled={disabled}
+              aria-label={t(lang, "guestDetailsCountryCode")}
               className="px-2 py-2 bg-primary/5 border-2 border-primary/20 rounded-lg
                        text-primary text-sm focus:outline-none focus:border-accent
                        cursor-pointer"
@@ -251,6 +286,9 @@ export default function BookingGuestDetailsForm({
             </select>
             <input
               id={phoneId}
+              aria-required="true"
+              aria-invalid={!!errors.phone}
+              aria-describedby={errors.phone ? phoneErrorId : undefined}
               type="tel"
               autoComplete="tel-national"
               value={phone}
@@ -266,7 +304,9 @@ export default function BookingGuestDetailsForm({
             />
           </div>
           {errors.phone && (
-            <p className="text-red-500 text-xs mt-1">{errors.phone}</p>
+            <p id={phoneErrorId} role="alert" className="text-red-500 text-xs mt-1">
+              {errors.phone}
+            </p>
           )}
         </div>
 
