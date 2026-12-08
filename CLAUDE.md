@@ -50,9 +50,9 @@ Two front ends share that transport and the `src/components/shell/` primitives:
 **Components** (`src/components/`): `ChatWidget.tsx` (794 lines) and `FullPageChatWidget.tsx`
 (742) are the two deliberately parallel roots. Poll-payload fields drive
 `HotelCard`/`HotelCarousel`, `Fattal{RoomCard,RoomCarousel,RoomDetailView}`,
-`Listing{Card,Carousel,DetailView}` and `GalleryCard`/`GalleryLightbox`; six form components
+`Listing{Card,Carousel,DetailView}` and `GalleryCard`/`GalleryLightbox`; seven form components
 are keyed by `WidgetFormId` (`ContactForm`, `FattalIdCollectForm`, `FattalOtpVerifyForm`,
-`FattalCancellationForm`, `FattalContactUpdateForm`, `GuestDetailsForm`).
+`FattalCancellationForm`, `FattalContactUpdateForm`, `GuestDetailsForm`, `BookingGuestDetailsForm`).
 `src/components/shell/` holds the 9 chrome primitives both roots compose (`WidgetShell`,
 `WelcomeScreen`, `ChatHeader`, `MessageBubble`, `Composer`, `LanguageSelector`,
 `QuickActions`, `BackgroundImage`, `DefaultIcon`).

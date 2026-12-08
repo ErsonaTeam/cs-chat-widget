@@ -145,6 +145,23 @@ export const translations = {
     guestyGuestDetailsInvalidLastName: 'שם משפחה נדרש',
     guestyGuestDetailsInvalidEmail: 'כתובת אימייל לא תקינה',
     guestyGuestDetailsInvalidPhone: 'מספר טלפון לא תקין',
+
+    // Guest Details Form
+    guestDetailsFirstName: 'שם פרטי',
+    guestDetailsFirstNamePlaceholder: 'ישראל',
+    guestDetailsLastName: 'שם משפחה',
+    guestDetailsLastNamePlaceholder: 'ישראלי',
+    guestDetailsEmail: 'אימייל',
+    guestDetailsEmailPlaceholder: 'your@email.com',
+    guestDetailsPhone: 'טלפון',
+    guestDetailsPhonePlaceholder: '054-000-0000',
+    guestDetailsSubmit: 'שלח פרטים',
+    guestDetailsSubmitted: 'שלחתי את פרטי האורח.',
+    guestDetailsInvalidFirstName: 'שם פרטי נדרש',
+    guestDetailsInvalidLastName: 'שם משפחה נדרש',
+    guestDetailsInvalidEmail: 'כתובת אימייל לא תקינה',
+    guestDetailsInvalidPhone: 'מספר טלפון לא תקין',
+    guestDetailsTooLong: 'עד {max} תווים',
   },
   EN: {
     // Common
@@ -271,6 +288,23 @@ export const translations = {
     guestyGuestDetailsInvalidLastName: 'Last name is required',
     guestyGuestDetailsInvalidEmail: 'Invalid email address',
     guestyGuestDetailsInvalidPhone: 'Invalid phone number',
+
+    // Guest Details Form
+    guestDetailsFirstName: 'First Name',
+    guestDetailsFirstNamePlaceholder: 'John',
+    guestDetailsLastName: 'Last Name',
+    guestDetailsLastNamePlaceholder: 'Smith',
+    guestDetailsEmail: 'Email',
+    guestDetailsEmailPlaceholder: 'your@email.com',
+    guestDetailsPhone: 'Phone',
+    guestDetailsPhonePlaceholder: '555-000-0000',
+    guestDetailsSubmit: 'Submit Details',
+    guestDetailsSubmitted: "I've submitted my guest details.",
+    guestDetailsInvalidFirstName: 'First name is required',
+    guestDetailsInvalidLastName: 'Last name is required',
+    guestDetailsInvalidEmail: 'Invalid email address',
+    guestDetailsInvalidPhone: 'Invalid phone number',
+    guestDetailsTooLong: 'Up to {max} characters',
   },
 } as const;
 
