@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { motion } from "framer-motion";
+import { isValidPhoneNumber } from "libphonenumber-js";
 import { Language, t, getLanguageConfig } from "@/utils/i18n";
 import {
   validatePhone,
@@ -93,10 +94,14 @@ export default function BookingGuestDetailsForm({
       newErrors.email = t(lang, "guestDetailsInvalidEmail");
     }
 
+    // Valid, and round-trips like a prefill: refuses a doubled dial code (e.g. +44 typed again under +44)
+    const storedPhone = formatPhoneForStorage(phone, countryCode);
     if (
       !phone.trim() ||
       !validatePhone(phone, countryCode) ||
-      !isStoredPhone(formatPhoneForStorage(phone, countryCode))
+      !isStoredPhone(storedPhone) ||
+      !isValidPhoneNumber(`+${storedPhone}`) ||
+      !splitStoredPhone(storedPhone).national
     ) {
       newErrors.phone = t(lang, "guestDetailsInvalidPhone");
     }
@@ -114,7 +119,7 @@ export default function BookingGuestDetailsForm({
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       email: email.trim(),
-      phone: formatPhoneForStorage(phone, countryCode),
+      phone: storedPhone,
     });
   };
 

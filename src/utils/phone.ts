@@ -55,11 +55,11 @@ export function isStoredPhone(value: string): boolean {
 }
 
 /**
- * Split a stored phone (`<countryCode><national>`, as `formatPhoneForStorage` writes it) for a dial-code select + national input; a value that is not D7 or does not parse is dropped (default code, empty number), never guessed.
+ * Split a stored phone (`<countryCode><national>`, as `formatPhoneForStorage` writes it) for a dial-code select + national input; a value that is not D7, does not parse, or does not round-trip through `formatPhoneForStorage` is dropped (default code, empty number), never guessed.
  */
 export function splitStoredPhone(stored: string): { countryCode: string; national: string } {
   const parsed = isStoredPhone(stored) ? parsePhoneNumberFromString(`+${stored}`) : undefined;
-  return parsed
+  return parsed && formatPhoneForStorage(parsed.nationalNumber, parsed.countryCallingCode) === stored
     ? { countryCode: parsed.countryCallingCode, national: parsed.nationalNumber }
     : { countryCode: DEFAULT_COUNTRY_CODE, national: '' };
 }
