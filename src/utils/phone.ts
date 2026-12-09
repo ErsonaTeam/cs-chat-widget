@@ -1,3 +1,5 @@
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
+
 // Default country code (Israel)
 export const DEFAULT_COUNTRY_CODE = '972';
 
@@ -43,6 +45,23 @@ export function formatPhoneForStorage(
     cleaned = cleaned.substring(1);
   }
   return `${countryCode}${cleaned}`;
+}
+
+/**
+ * True for a stored phone (D7): digits only, country code included, no `+`, 10-15 digits, no leading 0
+ */
+export function isStoredPhone(value: string): boolean {
+  return /^[1-9]\d{9,14}$/.test(value);
+}
+
+/**
+ * Split a stored phone (`<countryCode><national>`, as `formatPhoneForStorage` writes it) for a dial-code select + national input; a value that is not D7, does not parse, or does not round-trip through `formatPhoneForStorage` is dropped (default code, empty number), never guessed.
+ */
+export function splitStoredPhone(stored: string): { countryCode: string; national: string } {
+  const parsed = isStoredPhone(stored) ? parsePhoneNumberFromString(`+${stored}`) : undefined;
+  return parsed && formatPhoneForStorage(parsed.nationalNumber, parsed.countryCallingCode) === stored
+    ? { countryCode: parsed.countryCallingCode, national: parsed.nationalNumber }
+    : { countryCode: DEFAULT_COUNTRY_CODE, national: '' };
 }
 
 /**
