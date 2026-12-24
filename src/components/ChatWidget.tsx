@@ -20,6 +20,7 @@ import ListingCarousel from "./ListingCarousel";
 import ListingDetailView from "./ListingDetailView";
 import ContactForm from "./ContactForm";
 import GuestDetailsForm from "./GuestDetailsForm";
+import BookingGuestDetailsForm from "./BookingGuestDetailsForm";
 import FattalIdCollectForm from "./FattalIdCollectForm";
 import FattalOtpVerifyForm from "./FattalOtpVerifyForm";
 import FattalCancellationForm from "./FattalCancellationForm";
@@ -380,6 +381,8 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
         return t(currentLang, "fattalContactUpdateSubmitted");
       case WidgetFormId.GUESTY_GUEST_DETAILS:
         return t(currentLang, "guestyGuestDetailsSubmitted");
+      case WidgetFormId.GUEST_DETAILS:
+        return t(currentLang, "guestDetailsSubmitted");
       default:
         return t(currentLang, "contactFormSubmitted");
     }
@@ -679,6 +682,18 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
                     formData={
                       message.formData as React.ComponentProps<
                         typeof GuestDetailsForm
+                      >["formData"]
+                    }
+                  />
+                )}
+                {message.formId === WidgetFormId.GUEST_DETAILS && (
+                  <BookingGuestDetailsForm
+                    lang={currentLang}
+                    onSubmit={handleContactFormSubmit}
+                    disabled={isLoading}
+                    formData={
+                      message.formData as React.ComponentProps<
+                        typeof BookingGuestDetailsForm
                       >["formData"]
                     }
                   />

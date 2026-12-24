@@ -19,6 +19,7 @@ export enum WidgetFormId {
   FATTAL_CANCELLATION_CONFIRM = 'fattal_cancellation_confirm',
   FATTAL_CONTACT_UPDATE = 'fattal_contact_update',
   GUESTY_GUEST_DETAILS = 'guesty_guest_details',
+  GUEST_DETAILS = 'guest_details',
 }
 
 /**

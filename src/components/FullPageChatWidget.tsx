@@ -23,6 +23,7 @@ import FattalOtpVerifyForm from "./FattalOtpVerifyForm";
 import FattalCancellationForm from "./FattalCancellationForm";
 import FattalContactUpdateForm from "./FattalContactUpdateForm";
 import GuestDetailsForm from "./GuestDetailsForm";
+import BookingGuestDetailsForm from "./BookingGuestDetailsForm";
 import GalleryCard from "./GalleryCard";
 import GalleryLightbox from "./GalleryLightbox";
 import {
@@ -349,6 +350,8 @@ export default function FullPageChatWidget({
         return t(currentLang, "fattalContactUpdateSubmitted");
       case WidgetFormId.GUESTY_GUEST_DETAILS:
         return t(currentLang, "guestyGuestDetailsSubmitted");
+      case WidgetFormId.GUEST_DETAILS:
+        return t(currentLang, "guestDetailsSubmitted");
       default:
         return t(currentLang, "contactFormSubmitted");
     }
@@ -628,6 +631,18 @@ export default function FullPageChatWidget({
                     formData={
                       message.formData as React.ComponentProps<
                         typeof GuestDetailsForm
+                      >["formData"]
+                    }
+                  />
+                )}
+                {message.formId === WidgetFormId.GUEST_DETAILS && (
+                  <BookingGuestDetailsForm
+                    lang={currentLang}
+                    onSubmit={handleContactFormSubmit}
+                    disabled={isLoading}
+                    formData={
+                      message.formData as React.ComponentProps<
+                        typeof BookingGuestDetailsForm
                       >["formData"]
                     }
                   />
