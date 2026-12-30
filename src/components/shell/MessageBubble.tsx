@@ -7,7 +7,8 @@ import DefaultIcon from './DefaultIcon';
 interface MessageBubbleProps {
   sender: 'user' | 'bot';
   text: string;
-  timestamp: Date;
+  /** Missing = no time shown */
+  timestamp?: Date;
   direction: 'ltr' | 'rtl';
   /** Slot for rich content rendered below the text (carousels, forms) */
   children?: ReactNode;
@@ -65,12 +66,14 @@ export default function MessageBubble({
           </div>
         )}
         {children && <div className="w-full">{children}</div>}
-        <time
-          dateTime={timestamp.toISOString()}
-          className="text-[10px] text-text/40 px-1"
-        >
-          {formatTime(timestamp)}
-        </time>
+        {timestamp && (
+          <time
+            dateTime={timestamp.toISOString()}
+            className="text-[10px] text-text/40 px-1"
+          >
+            {formatTime(timestamp)}
+          </time>
+        )}
       </div>
     </div>
   );

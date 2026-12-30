@@ -39,8 +39,10 @@ import { getQuickActionPrompt } from "@/config/quick-actions";
 import {
   collectsDetails,
   generateGuestName,
+  getOpeningLanguage,
   getOpeningMessage,
   getOpeningReplies,
+  isGeneratedGuestName,
   nameFromForm,
   showsQuickActionsOnWelcome,
 } from "@/config/opening";
@@ -268,7 +270,7 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
             type: ChatWidgetMessageType.SEND_MESSAGE,
             message: message,
             userName: senderName,
-            language: currentLang,
+            openingLanguage: getOpeningLanguage(config, currentLang),
             ...(contact.phone ? { guestPhone: contact.phone } : {}),
             ...(contact.email ? { guestEmail: contact.email } : {}),
             ...(hasFormData ? { formData } : {}),
@@ -420,8 +422,9 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
 
-    // A booking form gives the real name of a guest who opened the chat without one
-    const name = (!nameInput.trim() && nameFromForm(formData)) || userName;
+    // A form in the chat gives the real name of a guest who started without one
+    const name =
+      (isGeneratedGuestName(userName) && nameFromForm(formData)) || userName;
     setUserName(name);
     const botReply = await sendMessageToAPI(submittedMessage, name, formData);
     if (botReply) {
@@ -647,13 +650,17 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
               <MessageBubble
                 sender={message.sender}
                 text={message.text}
-                timestamp={message.timestamp}
+                // Written when the hotel's page loaded, long before the guest opened the chat
+                timestamp={
+                  opensStraight && index === 0 ? undefined : message.timestamp
+                }
                 direction={message.direction}
               >
                 {/* Form rendering based on formId */}
                 {message.formId === WidgetFormId.CONTACT_INFO && (
                   <ContactForm
                     lang={currentLang}
+                    askName={isGeneratedGuestName(userName)}
                     onSubmit={handleContactFormSubmit}
                     disabled={isLoading}
                   />

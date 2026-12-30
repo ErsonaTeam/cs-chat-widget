@@ -9,6 +9,8 @@ interface ContactFormProps {
   lang: Language;
   onSubmit: (formData: Record<string, string | boolean>) => void;
   disabled?: boolean;
+  /** The guest started the chat without a name, and a booking needs one */
+  askName?: boolean;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -17,9 +19,11 @@ export default function ContactForm({
   lang,
   onSubmit,
   disabled = false,
+  askName = false,
 }: ContactFormProps) {
   const langConfig = getLanguageConfig(lang);
 
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [countryCode, setCountryCode] = useState("972");
@@ -43,6 +47,10 @@ export default function ContactForm({
 
     const newErrors: Record<string, string> = {};
 
+    if (askName && !name.trim()) {
+      newErrors.name = t(lang, "contactFormInvalidName");
+    }
+
     // Validate email
     if (!email.trim() || !EMAIL_REGEX.test(email.trim())) {
       newErrors.email = t(lang, "contactFormInvalidEmail");
@@ -62,6 +70,7 @@ export default function ContactForm({
     setSubmitted(true);
 
     onSubmit({
+      ...(askName ? { name: name.trim() } : {}),
       email: email.trim(),
       phone: formatPhoneForStorage(phone, countryCode),
       marketingOptIn,
@@ -83,6 +92,30 @@ export default function ContactForm({
         onSubmit={handleSubmit}
         className="bg-white rounded-xl border border-primary/10 shadow-sm p-4 space-y-3"
       >
+        {askName && (
+          <div>
+            <label className="block text-xs font-medium text-primary/70 mb-1">
+              {t(lang, "contactFormName")}
+              <input
+                type="text"
+                autoComplete="name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setErrors((prev) => ({ ...prev, name: "" }));
+                }}
+                disabled={disabled}
+                className="mt-1 w-full px-3 py-2 border-2 border-primary/20 rounded-lg
+                         bg-white text-primary text-sm font-normal focus:outline-none focus:border-accent
+                         placeholder:text-primary/40 disabled:opacity-50"
+              />
+            </label>
+            {errors.name && (
+              <p className="text-red-500 text-xs mt-1">{errors.name}</p>
+            )}
+          </div>
+        )}
+
         {/* Email field */}
         <div>
           <label className="block text-xs font-medium text-primary/70 mb-1">

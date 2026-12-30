@@ -76,6 +76,8 @@ export const translations = {
     showLess: 'הצג פחות',
 
     // Contact Form
+    contactFormName: 'שם מלא',
+    contactFormInvalidName: 'אנא הזינו שם',
     contactFormEmail: 'אימייל',
     contactFormEmailPlaceholder: 'your@email.com',
     contactFormPhone: 'טלפון',
@@ -224,6 +226,8 @@ export const translations = {
     showLess: 'Show less',
 
     // Contact Form
+    contactFormName: 'Full name',
+    contactFormInvalidName: 'Please enter your name',
     contactFormEmail: 'Email',
     contactFormEmailPlaceholder: 'your@email.com',
     contactFormPhone: 'Phone',

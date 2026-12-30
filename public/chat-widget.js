@@ -98,15 +98,18 @@
 
     pollingInterval = setInterval(async () => {
       if (!conversationId) return;
+      const polledId = conversationId;
 
       try {
         const response = await fetch(
-          `${widgetServiceBaseUrl}/api/widget/poll?conversationId=${conversationId}`
+          `${widgetServiceBaseUrl}/api/widget/poll?conversationId=${polledId}`
         );
 
         if (!response.ok) return;
 
         const result = await response.json();
+        // The guest reset the chat meanwhile: this answer belongs to the old one
+        if (conversationId !== polledId) return;
 
         if (result.success && result.data) {
           // Forward to iframe
@@ -132,7 +135,7 @@
   };
 
   // Send message function. `contact` carries the welcome-screen guest details
-  // (guestPhone / guestEmail) and the chat language, which ride along as metadata.
+  // (guestPhone / guestEmail) and the language of the opening message; both ride along as metadata.
   const sendMessage = async (message, userName, formData, contact) => {
     trackActivity();
 
@@ -154,7 +157,7 @@
         referrer: document.referrer,
         ...(contact && contact.guestPhone ? { guestPhone: contact.guestPhone } : {}),
         ...(contact && contact.guestEmail ? { guestEmail: contact.guestEmail } : {}),
-        ...(contact && contact.language ? { language: contact.language } : {}),
+        ...(contact && contact.openingLanguage ? { openingLanguage: contact.openingLanguage } : {}),
       },
       ...(formData ? { formData } : {}),
     };
@@ -197,9 +200,9 @@
     // }
 
     if (event.data && event.data.type === MESSAGE_TYPES.SEND_MESSAGE) {
-      const { message, userName, formData, guestPhone, guestEmail, language } = event.data;
+      const { message, userName, formData, guestPhone, guestEmail, openingLanguage } = event.data;
       if (message && typeof message === 'string') {
-        sendMessage(message, userName, formData, { guestPhone, guestEmail, language }).catch(error => {
+        sendMessage(message, userName, formData, { guestPhone, guestEmail, openingLanguage }).catch(error => {
           console.error('Chat Widget - Failed to send message via postMessage:', error);
         });
       }
@@ -285,6 +288,11 @@
 
     #chat-widget-button:active {
       transform: scale(0.95);
+    }
+
+    /* The size changes at once: the bubble is placed by it */
+    #chat-widget-button.has-image {
+      transition: transform 0.3s ease;
     }
 
     /* The hotel's own image: it brings its own shape, so no circle behind it */
@@ -472,25 +480,39 @@
     const img = document.createElement("img");
     img.alt = "Chat";
     if (buttonImageUrl) {
-      img.onerror = () => {
-        buttonImageUrl = null;
-        if (!isOpen) showButtonIcon();
-      };
       img.src = buttonImageUrl;
     } else {
       img.src = `${widgetServiceBaseUrl}/chat-icon.png`;
       img.style.cssText = "width: 32px; height: 32px; object-fit: contain;";
     }
     button.classList.toggle("has-image", Boolean(buttonImageUrl));
-    button.replaceChildren(img);
+    button.textContent = "";
+    button.appendChild(img);
   }
 
   // Closing the bubble or opening the chat ends it for this visit
   function dismissTeaser() {
     clearTimeout(teaserTimer);
-    if (teaserElement) teaserElement.remove();
-    teaserElement = null;
-    sessionStorage.setItem(TEASER_DISMISSED_KEY, widgetId);
+    if (teaserElement) {
+      if (teaserElement.contains(document.activeElement)) button.focus();
+      teaserElement.remove();
+      teaserElement = null;
+    }
+    try {
+      sessionStorage.setItem(TEASER_DISMISSED_KEY, widgetId);
+    } catch {
+      // Storage is full: the bubble may come back, but the chat must still open
+    }
+  }
+
+  // Above the button and on its side of the screen, wherever the hotel's site moved it
+  function placeTeaser() {
+    const style = getComputedStyle(button);
+    const offset = (side) =>
+      parseFloat(style.getPropertyValue(side)) + parseFloat(style.getPropertyValue(`margin-${side}`));
+    const side = offset("left") < offset("right") ? "left" : "right";
+    teaserElement.style[side] = `${offset(side)}px`;
+    teaserElement.style.bottom = `${offset("bottom") + button.offsetHeight + 10}px`;
   }
 
   function showTeaser(teaser) {
@@ -512,19 +534,22 @@
     close.setAttribute("aria-label", teaser.closeLabel);
     close.addEventListener("click", dismissTeaser);
 
-    // Above the button, wherever the hotel's site placed it
-    const buttonBox = button.getBoundingClientRect();
-    const page = document.documentElement;
-    teaserElement.style.bottom = `${page.clientHeight - buttonBox.top + 10}px`;
-    teaserElement.style.right = `${page.clientWidth - buttonBox.right}px`;
-
     teaserElement.append(text, close);
-    document.body.appendChild(teaserElement);
+    placeTeaser();
+    button.before(teaserElement);
   }
 
   function applyLauncher({ imageUrl, teaser }) {
-    buttonImageUrl = imageUrl || null;
-    if (!isOpen) showButtonIcon();
+    if (imageUrl && imageUrl !== buttonImageUrl) {
+      // The regular icon stays until the hotel's image is ready, or for good when it fails
+      const image = new Image();
+      image.onload = () => {
+        buttonImageUrl = imageUrl;
+        if (!isOpen) showButtonIcon();
+        if (teaserElement) placeTeaser();
+      };
+      image.src = imageUrl;
+    }
 
     clearTimeout(teaserTimer);
     const dismissed = sessionStorage.getItem(TEASER_DISMISSED_KEY) === widgetId;

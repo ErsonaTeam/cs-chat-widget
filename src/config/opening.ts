@@ -18,6 +18,10 @@ export function generateGuestName(lang: Language): string {
   return `${lang === 'HE' ? 'אורח' : 'Guest'} ${number}`;
 }
 
+export function isGeneratedGuestName(name: string): boolean {
+  return /^(?:אורח|Guest) \d{4}$/.test(name);
+}
+
 /**
  * The first message of the chat: the hotel's own text, else the theme's greeting
  * by name, else a greeting without a name.
@@ -35,6 +39,14 @@ export function getOpeningMessage(
     text: (ownText ?? t(lang, 'defaultOpening')).replace(/\n/g, '  \n'),
     direction: lang === 'HE' ? 'rtl' : 'ltr',
   };
+}
+
+/**
+ * The language to report with a guest message, or undefined when the hotel wrote no
+ * opening message in it. The encoder then saves the hotel's text in the conversation.
+ */
+export function getOpeningLanguage(config: WidgetConfig, lang: Language): Language | undefined {
+  return config.openingMessage?.[lang] ? lang : undefined;
 }
 
 export interface OpeningReply {
@@ -67,9 +79,9 @@ export function getOpeningReplies(config: WidgetConfig, lang: Language): Opening
   }));
 }
 
-/** The name typed in a booking form, or '' when the form has none. */
+/** The name typed in a form of the chat, or '' when the form has none. */
 export function nameFromForm(formData: Record<string, string | boolean>): string {
-  return [formData.firstName, formData.lastName]
+  return [formData.name, formData.firstName, formData.lastName]
     .filter((part): part is string => typeof part === 'string' && part.trim() !== '')
     .map((part) => part.trim())
     .join(' ');

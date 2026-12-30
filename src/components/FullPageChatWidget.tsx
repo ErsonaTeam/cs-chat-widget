@@ -38,8 +38,10 @@ import { getQuickActionPrompt } from "@/config/quick-actions";
 import {
   collectsDetails,
   generateGuestName,
+  getOpeningLanguage,
   getOpeningMessage,
   getOpeningReplies,
+  isGeneratedGuestName,
   nameFromForm,
   showsQuickActionsOnWelcome,
 } from "@/config/opening";
@@ -238,7 +240,7 @@ export default function FullPageChatWidget({
             // Welcome-screen contact (SCRUM-1089) travels as conversation metadata
             // so the encoder persists it on the conversation (SCRUM-1090).
             meta: {
-              language: currentLang,
+              openingLanguage: getOpeningLanguage(config, currentLang),
               ...(contact.phone ? { guestPhone: contact.phone } : {}),
               ...(contact.email ? { guestEmail: contact.email } : {}),
             },
@@ -252,7 +254,7 @@ export default function FullPageChatWidget({
         setIsLoading(false);
       }
     },
-    [config.widgetId, startPolling, collectedContact, currentLang]
+    [config, startPolling, collectedContact, currentLang]
   );
 
   // Post a user bubble and forward to encoder — shared by text submit and quick actions
@@ -367,8 +369,9 @@ export default function FullPageChatWidget({
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
 
-    // A booking form gives the real name of a guest who opened the chat without one
-    const name = (!nameInput.trim() && nameFromForm(formData)) || userName;
+    // A form in the chat gives the real name of a guest who started without one
+    const name =
+      (isGeneratedGuestName(userName) && nameFromForm(formData)) || userName;
     setUserName(name);
     await sendMessageToAPI(submittedMessage, name, formData);
     // isLoading stays true until poll receives response
@@ -581,6 +584,7 @@ export default function FullPageChatWidget({
                 {message.formId === WidgetFormId.CONTACT_INFO && (
                   <ContactForm
                     lang={currentLang}
+                    askName={isGeneratedGuestName(userName)}
                     onSubmit={handleContactFormSubmit}
                     disabled={isLoading}
                   />
