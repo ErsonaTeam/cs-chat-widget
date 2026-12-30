@@ -59,7 +59,7 @@ export default function Composer({
           placeholder={placeholder}
           disabled={disabled}
           dir={direction}
-          className="flex-1 px-3 py-2 rounded-full bg-text/5 text-text placeholder:text-text/40 focus:outline-none focus:ring-2 focus:ring-primary/30 text-sm"
+          className="flex-1 min-w-0 px-3 py-2 rounded-full bg-text/5 text-text placeholder:text-text/40 focus:outline-none focus:ring-2 focus:ring-primary/30 text-sm"
         />
         <button
           type="submit"

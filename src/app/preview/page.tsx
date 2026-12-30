@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState, useCallback, useEffect, FormEvent } from 'react';
+import { Suspense, useState, useCallback, useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 
 import { themes, getTheme } from '@/config/theme-config';
@@ -218,13 +218,13 @@ function WelcomePreview({ config, lang, onLangChange }: WelcomePreviewProps) {
   const theme = getTheme(config.selectedTheme);
   const direction = lang === 'HE' ? 'rtl' : 'ltr';
 
-  const handleStart = useCallback(
-    (e: FormEvent) => {
-      e.preventDefault();
-      console.log('[preview] start with name:', nameInput);
-    },
-    [nameInput]
-  );
+  const handleStart = useCallback(() => {
+    console.log('[preview] start with name:', nameInput);
+  }, [nameInput]);
+
+  const handleSkip = useCallback(() => {
+    console.log('[preview] skip details');
+  }, []);
 
   const handleQuickAction = useCallback((id: QuickActionId) => {
     console.log('[preview] quick action:', id);
@@ -253,6 +253,9 @@ function WelcomePreview({ config, lang, onLangChange }: WelcomePreviewProps) {
         nameInput={nameInput}
         onNameInputChange={setNameInput}
         onStart={handleStart}
+        onSkip={handleSkip}
+        showName={config.showName}
+        nameRequired={config.nameRequired}
         quickActionsEnabled={config.quickActionsEnabled}
         enabledQuickActions={config.enabledQuickActions}
         onQuickAction={handleQuickAction}
