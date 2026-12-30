@@ -81,7 +81,8 @@
     AGENT_MESSAGE: 'CHAT_WIDGET_AGENT_MESSAGE',
     SEND_MESSAGE: 'CHAT_WIDGET_SEND_MESSAGE',
     RESIZE_WIDGET: 'CHAT_WIDGET_RESIZE',
-    RESET_CHAT: 'CHAT_WIDGET_RESET_CHAT'
+    RESET_CHAT: 'CHAT_WIDGET_RESET_CHAT',
+    LAUNCHER: 'CHAT_WIDGET_LAUNCHER'
   };
 
   const widgetServiceBaseUrl = "__WIDGET_SERVICE_URL__" !== "__WIDGET_" + "SERVICE_URL__"
@@ -131,7 +132,7 @@
   };
 
   // Send message function. `contact` carries the welcome-screen guest details
-  // (guestPhone / guestEmail) which ride along as conversation metadata.
+  // (guestPhone / guestEmail) and the chat language, which ride along as metadata.
   const sendMessage = async (message, userName, formData, contact) => {
     trackActivity();
 
@@ -153,6 +154,7 @@
         referrer: document.referrer,
         ...(contact && contact.guestPhone ? { guestPhone: contact.guestPhone } : {}),
         ...(contact && contact.guestEmail ? { guestEmail: contact.guestEmail } : {}),
+        ...(contact && contact.language ? { language: contact.language } : {}),
       },
       ...(formData ? { formData } : {}),
     };
@@ -195,12 +197,22 @@
     // }
 
     if (event.data && event.data.type === MESSAGE_TYPES.SEND_MESSAGE) {
-      const { message, userName, formData, guestPhone, guestEmail } = event.data;
+      const { message, userName, formData, guestPhone, guestEmail, language } = event.data;
       if (message && typeof message === 'string') {
-        sendMessage(message, userName, formData, { guestPhone, guestEmail }).catch(error => {
+        sendMessage(message, userName, formData, { guestPhone, guestEmail, language }).catch(error => {
           console.error('Chat Widget - Failed to send message via postMessage:', error);
         });
       }
+    }
+
+    // The hotel's button image and bubble. The iframe loads the widget config on
+    // every page anyway, so it hands them over and this script asks for nothing.
+    if (
+      event.data &&
+      event.data.type === MESSAGE_TYPES.LAUNCHER &&
+      event.source === iframe.contentWindow
+    ) {
+      applyLauncher(event.data);
     }
 
     // Handle chat reset from iframe
@@ -273,6 +285,85 @@
 
     #chat-widget-button:active {
       transform: scale(0.95);
+    }
+
+    /* The hotel's own image: it brings its own shape, so no circle behind it */
+    #chat-widget-button.has-image:not(.widget-open) {
+      width: 72px;
+      height: 72px;
+      padding: 0;
+      background: transparent;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    #chat-widget-button.has-image:not(.widget-open) img {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      border: 0;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.25));
+    }
+
+    /* "all: initial" keeps the hotel site's own styles out of the bubble */
+    #chat-widget-teaser,
+    #chat-widget-teaser button {
+      all: initial;
+      box-sizing: border-box;
+      font-family: Heebo, "Segoe UI", Arial, sans-serif;
+      color: #0E1726;
+    }
+
+    #chat-widget-teaser {
+      position: fixed;
+      z-index: 9999;
+      display: flex;
+      align-items: flex-start;
+      max-width: min(280px, calc(100vw - 40px));
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+      animation: chat-widget-teaser-in 0.3s ease;
+    }
+
+    #chat-widget-teaser .chat-widget-teaser-text {
+      flex: 1;
+      min-width: 0;
+      padding: 12px 14px;
+      padding-inline-end: 0;
+      font-size: 15px;
+      line-height: 1.45;
+      text-align: start;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+
+    #chat-widget-teaser .chat-widget-teaser-close {
+      flex: none;
+      width: 36px;
+      height: 36px;
+      font-size: 14px;
+      line-height: 36px;
+      text-align: center;
+      color: #5b6675;
+      cursor: pointer;
+    }
+
+    #chat-widget-teaser button:focus-visible {
+      outline: 2px solid ${buttonColors.primary};
+      outline-offset: -2px;
+      border-radius: 16px;
+    }
+
+    @keyframes chat-widget-teaser-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #chat-widget-teaser { animation: none; }
     }
 
     #chat-widget-iframe {
@@ -369,10 +460,83 @@
   styleSheet.innerText = styles;
   document.head.appendChild(styleSheet);
 
+  // The hotel's button image and the bubble next to the button (see MESSAGE_TYPES.LAUNCHER)
+  const TEASER_DISMISSED_KEY = 'chatWidget_teaserDismissed';
+  const loadedAt = Date.now();
+  let buttonImageUrl = null;
+  let teaserTimer = null;
+  let teaserElement = null;
+  let isOpen = false;
+
+  function showButtonIcon() {
+    const img = document.createElement("img");
+    img.alt = "Chat";
+    if (buttonImageUrl) {
+      img.onerror = () => {
+        buttonImageUrl = null;
+        if (!isOpen) showButtonIcon();
+      };
+      img.src = buttonImageUrl;
+    } else {
+      img.src = `${widgetServiceBaseUrl}/chat-icon.png`;
+      img.style.cssText = "width: 32px; height: 32px; object-fit: contain;";
+    }
+    button.classList.toggle("has-image", Boolean(buttonImageUrl));
+    button.replaceChildren(img);
+  }
+
+  // Closing the bubble or opening the chat ends it for this visit
+  function dismissTeaser() {
+    clearTimeout(teaserTimer);
+    if (teaserElement) teaserElement.remove();
+    teaserElement = null;
+    sessionStorage.setItem(TEASER_DISMISSED_KEY, widgetId);
+  }
+
+  function showTeaser(teaser) {
+    teaserElement = document.createElement("div");
+    teaserElement.id = "chat-widget-teaser";
+    teaserElement.dir = teaser.direction;
+    teaserElement.setAttribute("role", "status");
+
+    const text = document.createElement("button");
+    text.type = "button";
+    text.className = "chat-widget-teaser-text";
+    text.textContent = teaser.text;
+    text.addEventListener("click", toggleChat);
+
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "chat-widget-teaser-close";
+    close.textContent = "✕";
+    close.setAttribute("aria-label", teaser.closeLabel);
+    close.addEventListener("click", dismissTeaser);
+
+    // Above the button, wherever the hotel's site placed it
+    const buttonBox = button.getBoundingClientRect();
+    const page = document.documentElement;
+    teaserElement.style.bottom = `${page.clientHeight - buttonBox.top + 10}px`;
+    teaserElement.style.right = `${page.clientWidth - buttonBox.right}px`;
+
+    teaserElement.append(text, close);
+    document.body.appendChild(teaserElement);
+  }
+
+  function applyLauncher({ imageUrl, teaser }) {
+    buttonImageUrl = imageUrl || null;
+    if (!isOpen) showButtonIcon();
+
+    clearTimeout(teaserTimer);
+    const dismissed = sessionStorage.getItem(TEASER_DISMISSED_KEY) === widgetId;
+    if (!teaser || teaserElement || isOpen || dismissed) return;
+    const wait = teaser.delaySeconds * 1000 - (Date.now() - loadedAt);
+    teaserTimer = setTimeout(() => showTeaser(teaser), Math.max(0, wait));
+  }
+
   // Create the floating button
   const button = document.createElement("button");
   button.id = "chat-widget-button";
-  button.innerHTML = `<img src="${widgetServiceBaseUrl}/chat-icon.png" alt="Chat" style="width: 32px; height: 32px; object-fit: contain;">`;
+  showButtonIcon();
   button.setAttribute("aria-label", "Open chat widget");
   button.setAttribute("title", "Chat with us");
 
@@ -391,15 +555,13 @@
   const iframeQuery = iframeParams.toString();
   iframe.src = widgetServiceBaseUrl + '/embed-chat' + (iframeQuery ? '?' + iframeQuery : '');
 
-  // State management
-  let isOpen = false;
-
   // Toggle function
   function toggleChat() {
     isOpen = !isOpen;
 
     if (isOpen) {
       trackActivity();
+      dismissTeaser();
       
       iframe.classList.add("open");
       button.classList.add("widget-open");
@@ -409,7 +571,7 @@
     } else {
       iframe.classList.remove("open");
       button.classList.remove("widget-open");
-      button.innerHTML = `<img src="${widgetServiceBaseUrl}/chat-icon.png" alt="Chat" style="width: 32px; height: 32px; object-fit: contain;">`;
+      showButtonIcon();
       button.setAttribute("aria-label", "Open chat widget");
       button.setAttribute("title", "Chat with us");
     }

@@ -1,5 +1,6 @@
 import {
   type WidgetConfig,
+  type LocalizedText,
   type QuickActionId,
   ALL_QUICK_ACTIONS,
   DEFAULT_WIDGET_CONFIG,
@@ -25,10 +26,17 @@ interface WidgetConfigResponse {
   quickActionsEnabled: boolean;
   enabledQuickActions: string[];
   // Guest contact collection (SCRUM-1089) — optional so older chat services degrade safely
+  showName?: boolean;
+  nameRequired?: boolean;
   showEmail?: boolean;
   emailRequired?: boolean;
   showPhone?: boolean;
   phoneRequired?: boolean;
+  headerTitle?: LocalizedText | null;
+  openingMessage?: LocalizedText | null;
+  quickReplies?: LocalizedText[];
+  launcherImageUrl?: string | null;
+  teaser?: { text: LocalizedText; delaySeconds: number } | null;
 }
 
 function defaultsForWidgetId(widgetId: string): WidgetConfig {
@@ -71,10 +79,17 @@ function fromResponse(res: WidgetConfigResponse): WidgetConfig {
     backgroundImageUrl: res.backgroundImageUrl,
     quickActionsEnabled: res.quickActionsEnabled,
     enabledQuickActions: normalizeQuickActions(res.enabledQuickActions),
+    showName: res.showName ?? true,
+    nameRequired: (res.showName ?? true) ? (res.nameRequired ?? true) : false,
     showEmail: res.showEmail ?? false,
     emailRequired: (res.showEmail ?? false) ? (res.emailRequired ?? false) : false,
     showPhone: res.showPhone ?? false,
     phoneRequired: (res.showPhone ?? false) ? (res.phoneRequired ?? false) : false,
+    headerTitle: res.headerTitle ?? null,
+    openingMessage: res.openingMessage ?? null,
+    quickReplies: res.quickReplies ?? [],
+    launcherImageUrl: res.launcherImageUrl ?? null,
+    teaser: res.teaser ?? null,
   };
 
   if (process.env.NODE_ENV !== 'production') {

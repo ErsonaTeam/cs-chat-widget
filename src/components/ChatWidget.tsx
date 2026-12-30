@@ -36,14 +36,23 @@ import {
 import { getTheme } from "@/config/theme-config";
 import type { WidgetConfig, QuickActionId } from "@/config/widget-config";
 import { getQuickActionPrompt } from "@/config/quick-actions";
+import {
+  collectsDetails,
+  generateGuestName,
+  getOpeningMessage,
+  getOpeningReplies,
+  nameFromForm,
+  showsQuickActionsOnWelcome,
+} from "@/config/opening";
 
 // Shell components
 import WidgetShell from "./shell/WidgetShell";
-import WelcomeScreen from "./shell/WelcomeScreen";
+import WelcomeScreen, { type CollectedContact } from "./shell/WelcomeScreen";
 import ChatHeader from "./shell/ChatHeader";
 import MessageBubble from "./shell/MessageBubble";
 import Composer from "./shell/Composer";
 import LanguageSelector from "./shell/LanguageSelector";
+import OpeningReplies from "./shell/OpeningReplies";
 
 interface Message {
   id: string;
@@ -78,15 +87,28 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
     ? parseLanguageCode(langOverride)
     : config.defaultLanguage;
 
-  const [userName, setUserName] = useState<string>("");
+  const openingMessage = (lang: Language, guestName: string): Message => ({
+    id: Date.now().toString() + "-welcome",
+    sender: "bot",
+    timestamp: new Date(),
+    ...getOpeningMessage(config, widgetTheme, lang, guestName),
+  });
+  // A hotel that asks for no details gets no details screen: the chat is open from the start.
+  const opensStraight = !collectsDetails(config);
+
+  const [userName, setUserName] = useState<string>(() =>
+    opensStraight ? generateGuestName(initialLang) : ""
+  );
+  // The name the guest typed; stays empty when they gave none (userName is then generated).
   const [nameInput, setNameInput] = useState<string>("");
   // Guest contact collected on the welcome screen (SCRUM-1089). Forwarded to the
   // encoder via formData so it can be persisted on the conversation (SCRUM-1090).
-  const [collectedContact, setCollectedContact] = useState<{
-    email?: string;
-    phone?: string;
-  }>({});
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [collectedContact, setCollectedContact] = useState<CollectedContact>(
+    {}
+  );
+  const [messages, setMessages] = useState<Message[]>(() =>
+    opensStraight ? [openingMessage(initialLang, "")] : []
+  );
   const [inputMessage, setInputMessage] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [selectedFattalRooms, setSelectedFattalRooms] = useState<
@@ -154,6 +176,27 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
     };
   }, []);
 
+  // The floating button and its bubble live on the hotel's page, which has no config of its own
+  useEffect(() => {
+    if (window.parent === window) return;
+    const teaserText = config.teaser?.text[initialLang];
+    window.parent.postMessage(
+      {
+        type: ChatWidgetMessageType.LAUNCHER,
+        imageUrl: config.launcherImageUrl,
+        teaser: teaserText
+          ? {
+              text: teaserText,
+              delaySeconds: config.teaser?.delaySeconds,
+              direction: initialLang === "HE" ? "rtl" : "ltr",
+              closeLabel: t(initialLang, "closeBubble"),
+            }
+          : null,
+      },
+      "*"
+    );
+  }, [config, initialLang]);
+
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -204,7 +247,8 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
   const sendMessageToAPI = async (
     message: string,
     senderName: string,
-    formData?: Record<string, string | boolean>
+    formData?: Record<string, string | boolean>,
+    contact: CollectedContact = collectedContact
   ): Promise<Message | null> => {
     try {
       // Welcome-screen contact (SCRUM-1089) travels as conversation metadata
@@ -224,8 +268,9 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
             type: ChatWidgetMessageType.SEND_MESSAGE,
             message: message,
             userName: senderName,
-            ...(collectedContact.phone ? { guestPhone: collectedContact.phone } : {}),
-            ...(collectedContact.email ? { guestEmail: collectedContact.email } : {}),
+            language: currentLang,
+            ...(contact.phone ? { guestPhone: contact.phone } : {}),
+            ...(contact.email ? { guestEmail: contact.email } : {}),
             ...(hasFormData ? { formData } : {}),
           },
           "*"
@@ -257,7 +302,11 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
   };
 
   // Post a user bubble and forward to encoder — shared by text submit, quick actions, hotel/listing selection
-  const postUserMessage = async (text: string) => {
+  const postUserMessage = async (
+    text: string,
+    senderName: string = userName,
+    contact?: CollectedContact
+  ) => {
     const msgDirection = detectTextDirection(text);
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -270,7 +319,7 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
 
-    const botReply = await sendMessageToAPI(text, userName);
+    const botReply = await sendMessageToAPI(text, senderName, undefined, contact);
     if (botReply) {
       setMessages((prev) => [...prev, botReply]);
       setIsLoading(false);
@@ -278,66 +327,30 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
     // When botReply is null (iframe mode), isLoading stays true until AGENT_MESSAGE arrives
   };
 
-  // Handle name submission (form submit — no quick action)
-  const handleNameSubmit = (
-    e: React.FormEvent,
-    contact?: { email?: string; phone?: string }
+  // Open the chat with the opening message, and send the first message when there is one
+  const startChat = (
+    guestName: string,
+    contact: CollectedContact = {},
+    firstMessage?: string
   ) => {
-    e.preventDefault();
-    if (!nameInput.trim()) return;
-
-    const name = nameInput.trim();
+    const name = guestName || generateGuestName(currentLang);
     setUserName(name);
-    if (contact && (contact.email || contact.phone)) {
-      setCollectedContact(contact);
-    }
-
-    const welcome = widgetTheme.welcomeMessage(name);
-    const welcomeMessage: Message = {
-      id: Date.now().toString() + "-welcome",
-      text: welcome.text,
-      sender: "bot",
-      timestamp: new Date(),
-      direction: welcome.direction,
-    };
-
-    setMessages([welcomeMessage]);
+    setCollectedContact(contact);
+    setMessages([openingMessage(currentLang, guestName)]);
+    if (firstMessage) void postUserMessage(firstMessage, name, contact);
   };
 
-  // Handle quick action from welcome screen — name + welcome bubble + quick action user bubble, then API
-  const handleWelcomeQuickAction = async (id: QuickActionId) => {
-    if (!nameInput.trim()) return;
+  const handleSkipDetails = () => {
+    setNameInput("");
+    startChat("");
+  };
 
-    const name = nameInput.trim();
-    setUserName(name);
-
-    const welcome = widgetTheme.welcomeMessage(name);
-    const welcomeMessage: Message = {
-      id: Date.now().toString() + "-welcome",
-      text: welcome.text,
-      sender: "bot",
-      timestamp: new Date(),
-      direction: welcome.direction,
-    };
-
-    const prompt = getQuickActionPrompt(id, currentLang);
-    const promptDir = detectTextDirection(prompt);
-    const quickActionMessage: Message = {
-      id: Date.now().toString() + "-qa",
-      text: prompt,
-      sender: "user",
-      timestamp: new Date(),
-      direction: promptDir,
-    };
-
-    setMessages([welcomeMessage, quickActionMessage]);
-    setIsLoading(true);
-
-    const botReply = await sendMessageToAPI(prompt, name);
-    if (botReply) {
-      setMessages((prev) => [...prev, botReply]);
-      setIsLoading(false);
-    }
+  // Until the guest writes, the opening message follows the chosen language
+  const handleLanguageChange = (lang: Language) => {
+    setCurrentLang(lang);
+    setMessages((prev) =>
+      prev.length === 1 ? [openingMessage(lang, nameInput.trim())] : prev
+    );
   };
 
   // Handle message submission from Composer (no event — Composer calls onSubmit: () => void)
@@ -351,9 +364,10 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
 
   // Reset chat
   const resetChat = () => {
-    setUserName("");
-    setMessages([]);
+    setUserName(opensStraight ? generateGuestName(currentLang) : "");
+    setMessages(opensStraight ? [openingMessage(currentLang, "")] : []);
     setNameInput("");
+    setCollectedContact({});
     setIsLoading(false);
     setSelectedFattalRooms(new Map());
     setSelectedListing(null);
@@ -406,7 +420,10 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
 
-    const botReply = await sendMessageToAPI(submittedMessage, userName, formData);
+    // A booking form gives the real name of a guest who opened the chat without one
+    const name = (!nameInput.trim() && nameFromForm(formData)) || userName;
+    setUserName(name);
+    const botReply = await sendMessageToAPI(submittedMessage, name, formData);
     if (botReply) {
       setMessages((prev) => [...prev, botReply]);
       setIsLoading(false);
@@ -560,14 +577,23 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
               lang={currentLang}
               nameInput={nameInput}
               onNameInputChange={setNameInput}
-              onStart={handleNameSubmit}
+              onStart={(contact) => startChat(nameInput.trim(), contact)}
+              onSkip={handleSkipDetails}
+              showName={config.showName}
+              nameRequired={config.nameRequired}
               showEmail={config.showEmail}
               emailRequired={config.emailRequired}
               showPhone={config.showPhone}
               phoneRequired={config.phoneRequired}
-              quickActionsEnabled={config.quickActionsEnabled}
+              quickActionsEnabled={showsQuickActionsOnWelcome(config, currentLang)}
               enabledQuickActions={config.enabledQuickActions}
-              onQuickAction={handleWelcomeQuickAction}
+              onQuickAction={(id: QuickActionId, contact) =>
+                startChat(
+                  nameInput.trim(),
+                  contact,
+                  getQuickActionPrompt(id, currentLang)
+                )
+              }
               rightSlot={
                 config.showLanguageSelector ? (
                   <LanguageSelector
@@ -589,7 +615,7 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
           >
             <ChatHeader
         theme={widgetTheme}
-        hotelName={config.hotelName}
+        hotelName={config.headerTitle?.[currentLang] ?? config.hotelName}
         logoUrl={config.logoUrl}
         lang={currentLang}
         onReset={resetChat}
@@ -598,7 +624,7 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
             <LanguageSelector
               current={currentLang}
               enabled={config.enabledLanguages}
-              onChange={setCurrentLang}
+              onChange={handleLanguageChange}
             />
           ) : undefined
         }
@@ -773,6 +799,13 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
               </MessageBubble>
             </motion.div>
           ))}
+          {messages.length === 1 && !isLoading && (
+            <OpeningReplies
+              key="opening-replies"
+              replies={getOpeningReplies(config, currentLang)}
+              onSelect={(text) => void postUserMessage(text)}
+            />
+          )}
           {isLoading && (
             <div className="flex justify-start">
               <LoadingSpinner />

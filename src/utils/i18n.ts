@@ -31,6 +31,10 @@ export const translations = {
     quickActionPackages: 'חבילות',
     languageSelectorLabel: 'שפה',
     poweredBy: 'Powered by Ersona',
+    skipDetails: 'דלג',
+    closeBubble: 'סגירת ההודעה',
+    optionalField: 'אופציונלי',
+    defaultOpening: 'ברוכים הבאים! איך אפשר לעזור לכם היום?',
 
     // Hotel Carousel
     availableHotels: 'מלונות זמינים',
@@ -175,6 +179,10 @@ export const translations = {
     quickActionPackages: 'Packages',
     languageSelectorLabel: 'Language',
     poweredBy: 'Powered by Ersona',
+    skipDetails: 'Skip',
+    closeBubble: 'Close message',
+    optionalField: 'optional',
+    defaultOpening: 'Welcome! How can we help you today?',
 
     // Hotel Carousel
     availableHotels: 'Available Hotels',

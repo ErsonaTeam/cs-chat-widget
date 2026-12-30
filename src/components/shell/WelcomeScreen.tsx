@@ -79,15 +79,19 @@ interface WelcomeScreenProps {
   lang: Language;
   nameInput: string;
   onNameInputChange: (next: string) => void;
-  onStart: (e: FormEvent, contact?: CollectedContact) => void;
-  /** Guest contact collection (SCRUM-1089). All default to false → name-only, as today. */
+  onStart: (contact: CollectedContact) => void;
+  /** Start without giving any detail; offered only when no field is required. */
+  onSkip: () => void;
+  /** Guest details to ask for (SCRUM-1089). Default: a required name only. */
+  showName?: boolean;
+  nameRequired?: boolean;
   showEmail?: boolean;
   emailRequired?: boolean;
   showPhone?: boolean;
   phoneRequired?: boolean;
   quickActionsEnabled: boolean;
   enabledQuickActions: QuickActionId[];
-  onQuickAction: (id: QuickActionId) => void;
+  onQuickAction: (id: QuickActionId, contact: CollectedContact) => void;
   /** Slot for the LanguageSelector (header area) */
   rightSlot?: ReactNode;
 }
@@ -100,6 +104,9 @@ export default function WelcomeScreen({
   nameInput,
   onNameInputChange,
   onStart,
+  onSkip,
+  showName = true,
+  nameRequired = true,
   showEmail = false,
   emailRequired = false,
   showPhone = false,
@@ -165,24 +172,34 @@ export default function WelcomeScreen({
   // A shown field is "ok" when: not required and empty, or its value is valid.
   const emailOk = !showEmail ? true : emailRequired ? emailValid : !emailProvided || emailValid;
   const phoneOk = !showPhone ? true : phoneRequired ? phoneValid : !phoneProvided || phoneValid;
-  const canSubmit = nameInput.trim() !== '' && emailOk && phoneOk;
+  const nameOk = !showName || !nameRequired || nameInput.trim() !== '';
+  const canSubmit = nameOk && emailOk && phoneOk;
+  const canSkip = !(
+    (showName && nameRequired) ||
+    (showEmail && emailRequired) ||
+    (showPhone && phoneRequired)
+  );
 
   const emailErr = showContactErrors && showEmail && !emailOk;
   const phoneErr = showContactErrors && showPhone && !phoneOk;
 
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!nameInput.trim()) return;
-    if (!canSubmit) {
-      setShowContactErrors(true);
-      return;
-    }
+  function collectContact(): CollectedContact {
     const contact: CollectedContact = {};
     if (showEmail && emailProvided) contact.email = email.trim();
     if (showPhone && phoneProvided) {
       contact.phone = formatPhoneForStorage(phoneNational, phoneDialCode);
     }
-    onStart(e, contact);
+    return contact;
+  }
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!nameOk) return;
+    if (!canSubmit) {
+      setShowContactErrors(true);
+      return;
+    }
+    onStart(collectContact());
   }
 
   function clearErrorTimer() {
@@ -201,7 +218,8 @@ export default function WelcomeScreen({
   }
 
   function handleQuickActionAttempt(id: QuickActionId) {
-    if (!nameInput.trim()) {
+    if (!emailOk || !phoneOk) setShowContactErrors(true);
+    if (!nameOk) {
       clearErrorTimer();
       setNameError(true);
       errorClearTimer.current = setTimeout(() => {
@@ -210,7 +228,8 @@ export default function WelcomeScreen({
       }, NAME_ERROR_CLEAR_MS);
       return;
     }
-    onQuickAction(id);
+    if (!canSubmit) return;
+    onQuickAction(id, collectContact());
   }
 
   return (
@@ -257,27 +276,31 @@ export default function WelcomeScreen({
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3" aria-label="Start chat">
-            <motion.div
-              animate={nameError ? { x: [-8, 8, -6, 6, -4, 4, 0] } : { x: 0 }}
-              transition={{ duration: 0.4 }}
-            >
-              <label className="block">
-                <span className="sr-only">{themeText.nameLabel}</span>
-                <input
-                  type="text"
-                  value={nameInput}
-                  onChange={(e) => handleNameChange(e.target.value)}
-                  placeholder={themeText.namePlaceholder}
-                  aria-invalid={nameError}
-                  className={`w-full px-4 py-3 rounded-xl bg-text/[0.03] border focus:bg-surface focus:outline-none focus:ring-2 text-text placeholder:text-text/40 text-sm transition-colors ${
-                    nameError
-                      ? 'border-red-400 focus:border-red-400 focus:ring-red-300/40'
-                      : 'border-border focus:border-primary focus:ring-primary/20'
-                  }`}
-                  autoFocus
-                />
-              </label>
-            </motion.div>
+            {showName && (
+              <motion.div
+                animate={nameError ? { x: [-8, 8, -6, 6, -4, 4, 0] } : { x: 0 }}
+                transition={{ duration: 0.4 }}
+              >
+                <label className="block">
+                  <span className="sr-only">{themeText.nameLabel}</span>
+                  <input
+                    type="text"
+                    value={nameInput}
+                    onChange={(e) => handleNameChange(e.target.value)}
+                    placeholder={`${themeText.namePlaceholder}${
+                      nameRequired ? '' : ` (${t(lang, 'optionalField')})`
+                    }`}
+                    aria-invalid={nameError}
+                    className={`w-full px-4 py-3 rounded-xl bg-text/[0.03] border focus:bg-surface focus:outline-none focus:ring-2 text-text placeholder:text-text/40 text-sm transition-colors ${
+                      nameError
+                        ? 'border-red-400 focus:border-red-400 focus:ring-red-300/40'
+                        : 'border-border focus:border-primary focus:ring-primary/20'
+                    }`}
+                    autoFocus
+                  />
+                </label>
+              </motion.div>
+            )}
 
             {/* Email (SCRUM-1089) */}
             {showEmail && (
@@ -351,6 +374,15 @@ export default function WelcomeScreen({
             >
               {themeText.startChat}
             </button>
+            {canSkip && (
+              <button
+                type="button"
+                onClick={onSkip}
+                className="w-full py-2 rounded-xl text-sm font-medium text-text/70 hover:text-text hover:bg-text/5 transition-colors"
+              >
+                {t(lang, 'skipDetails')}
+              </button>
+            )}
           </form>
 
           {quickActionsEnabled && enabledQuickActions.length > 0 && (
