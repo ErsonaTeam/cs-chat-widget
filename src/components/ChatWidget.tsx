@@ -42,6 +42,7 @@ import {
   getOpeningLanguage,
   getOpeningMessage,
   getOpeningReplies,
+  hotelTextDirection,
   isGeneratedGuestName,
   nameFromForm,
   showsQuickActionsOnWelcome,
@@ -75,7 +76,9 @@ interface Message {
 const HEBREW_REGEX = /[֐-׿]/;
 
 const detectTextDirection = (text: string): "ltr" | "rtl" => {
-  return HEBREW_REGEX.test(text.charAt(0)) ? "rtl" : "ltr";
+  // The first letter decides: a message may start with a number, an emoji or a bracket
+  const firstLetter = text.match(/\p{L}/u)?.[0] ?? "";
+  return HEBREW_REGEX.test(firstLetter) ? "rtl" : "ltr";
 };
 
 interface ChatWidgetProps {
@@ -190,7 +193,7 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
           ? {
               text: teaserText,
               delaySeconds: config.teaser?.delaySeconds,
-              direction: initialLang === "HE" ? "rtl" : "ltr",
+              direction: hotelTextDirection(teaserText),
               closeLabel: t(initialLang, "closeBubble"),
             }
           : null,
@@ -201,6 +204,8 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
+    // A long opening message is read from its start
+    if (messages.length < 2) return;
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
@@ -574,6 +579,7 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
             transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
           >
             <WelcomeScreen
+              closeButtonSpace
               theme={widgetTheme}
               hotelName={config.hotelName}
               logoUrl={config.logoUrl}
@@ -617,6 +623,7 @@ export default function ChatWidget({ config, langOverride }: ChatWidgetProps) {
             transition={{ duration: 0.25, delay: 0.05 }}
           >
             <ChatHeader
+        closeButtonSpace
         theme={widgetTheme}
         hotelName={config.headerTitle?.[currentLang] ?? config.hotelName}
         logoUrl={config.logoUrl}

@@ -22,6 +22,11 @@ export function isGeneratedGuestName(name: string): boolean {
   return /^(?:אורח|Guest) \d{4}$/.test(name);
 }
 
+/** Direction of a text the hotel wrote: Hebrew when it has any, wherever it starts. */
+export function hotelTextDirection(text: string): 'ltr' | 'rtl' {
+  return /[\u0590-\u05FF]/.test(text) ? 'rtl' : 'ltr';
+}
+
 /**
  * The first message of the chat: the hotel's own text, else the theme's greeting
  * by name, else a greeting without a name.
@@ -34,10 +39,11 @@ export function getOpeningMessage(
 ): { text: string; direction: 'ltr' | 'rtl' } {
   const ownText = config.openingMessage?.[lang];
   if (!ownText && guestName) return theme.welcomeMessage(guestName);
+  const text = ownText ?? t(lang, 'defaultOpening');
   return {
     // Bubbles render Markdown, where a line break needs two trailing spaces
-    text: (ownText ?? t(lang, 'defaultOpening')).replace(/\n/g, '  \n'),
-    direction: lang === 'HE' ? 'rtl' : 'ltr',
+    text: text.replace(/\n/g, '  \n'),
+    direction: hotelTextDirection(text),
   };
 }
 

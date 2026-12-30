@@ -57,7 +57,12 @@ are keyed by `WidgetFormId` (`ContactForm`, `FattalIdCollectForm`, `FattalOtpVer
 `WelcomeScreen`, `ChatHeader`, `MessageBubble`, `Composer`, `LanguageSelector`,
 `QuickActions`, `BackgroundImage`, `DefaultIcon`).
 
-**Config & theming** (`src/config/`, 5 files): `widget-config.ts` (`WidgetConfig` +
+**Opening** (`src/config/opening.ts`): which details the guest fills in before the chat, the
+opening message, its buttons and the generated guest name (`אורח 4821`, matched by a regex in
+three other services). The iframe hands the button image and the bubble to the loader in a
+`CHAT_WIDGET_LAUNCHER` message, so the hotel's page makes no request of its own for them.
+
+**Config & theming** (`src/config/`, 6 files): `widget-config.ts` (`WidgetConfig` +
 `DEFAULT_WIDGET_CONFIG`), `resolve-widget-config.ts` (browser fetch of
 `GET ${NEXT_PUBLIC_CHAT_SERVICE_URL}/api/widget-config/<widgetId>`), `theme-config.ts` (six
 themes — `default`, `fattal`, `eztlv`, `urban`, `resort`, `luxury`; `DEFAULT_THEME_ID = 'urban'`),

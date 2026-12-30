@@ -168,7 +168,7 @@ export default function ContactForm({
                 setErrors((prev) => ({ ...prev, phone: "" }));
               }}
               disabled={disabled}
-              className="flex-1 px-3 py-2 border-2 border-primary/20 rounded-lg
+              className="flex-1 min-w-0 px-3 py-2 border-2 border-primary/20 rounded-lg
                        bg-white text-primary text-sm focus:outline-none focus:border-accent
                        placeholder:text-primary/40 disabled:opacity-50"
               placeholder={t(lang, "contactFormPhonePlaceholder")}

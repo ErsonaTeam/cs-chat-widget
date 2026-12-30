@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { PhoneInput, defaultCountries, parseCountry } from 'react-international-phone';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import 'react-international-phone/style.css';
+import { CLOSE_BUTTON_SPACE } from './ChatHeader';
 import DefaultIcon from './DefaultIcon';
 import QuickActions from './QuickActions';
 import type { WidgetTheme } from '@/config/theme-config';
@@ -94,6 +95,8 @@ interface WelcomeScreenProps {
   onQuickAction: (id: QuickActionId, contact: CollectedContact) => void;
   /** Slot for the LanguageSelector (header area) */
   rightSlot?: ReactNode;
+  /** See CLOSE_BUTTON_SPACE */
+  closeButtonSpace?: boolean;
 }
 
 export default function WelcomeScreen({
@@ -115,6 +118,7 @@ export default function WelcomeScreen({
   enabledQuickActions,
   onQuickAction,
   rightSlot,
+  closeButtonSpace = false,
 }: WelcomeScreenProps) {
   const themeText = theme.text[lang];
   const effectiveLogo = logoUrl ?? theme.logoUrl;
@@ -234,7 +238,11 @@ export default function WelcomeScreen({
 
   return (
     <div className="relative h-full flex flex-col">
-      <header className="flex items-center justify-between px-4 py-3">
+      <header
+        className={`flex items-center justify-between px-4 py-3 ${
+          closeButtonSpace ? CLOSE_BUTTON_SPACE : ''
+        }`}
+      >
         <div className="flex items-center gap-2 min-w-0">
           {effectiveLogo ? (
             <Image
@@ -258,12 +266,12 @@ export default function WelcomeScreen({
         {rightSlot}
       </header>
 
-      <div className="flex-1 flex items-center justify-center px-4 pb-4">
+      <div className="flex-1 min-h-0 overflow-y-auto flex justify-center px-4 pb-4">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: 'easeOut' }}
-          className="w-full max-w-md bg-surface/95 backdrop-blur rounded-2xl shadow-2xl border border-border/40 p-6 sm:p-7"
+          className="my-auto w-full max-w-md bg-surface/95 backdrop-blur rounded-2xl shadow-2xl border border-border/40 p-6 sm:p-7"
         >
           <div className="flex flex-col items-center text-center mb-5">
             <div className="w-12 h-12 rounded-full bg-primary text-surface flex items-center justify-center mb-3">
@@ -275,7 +283,12 @@ export default function WelcomeScreen({
             <p className="text-sm text-text/60 leading-relaxed">{subtitle}</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3" aria-label="Start chat">
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="space-y-3"
+            aria-label="Start chat"
+          >
             {showName && (
               <motion.div
                 animate={nameError ? { x: [-8, 8, -6, 6, -4, 4, 0] } : { x: 0 }}
@@ -338,7 +351,6 @@ export default function WelcomeScreen({
             {/* Phone with international country selector (SCRUM-1089) */}
             {showPhone && (
               <div dir="ltr">
-                <span className="sr-only">{lang === 'HE' ? 'טלפון' : 'Phone'}</span>
                 <PhoneInput
                   defaultCountry={defaultCountry}
                   value={phoneE164}
@@ -357,7 +369,13 @@ export default function WelcomeScreen({
                   }}
                   inputClassName="ersona-phone-input"
                   className={`ersona-phone w-full${phoneErr ? ' ersona-phone--error' : ''}`}
-                  inputProps={{ 'aria-invalid': phoneErr }}
+                  placeholder={`${lang === 'HE' ? 'טלפון' : 'Phone'}${
+                    phoneRequired ? '' : ` (${t(lang, 'optionalField')})`
+                  }`}
+                  inputProps={{
+                    'aria-invalid': phoneErr,
+                    'aria-label': lang === 'HE' ? 'טלפון' : 'Phone',
+                  }}
                 />
                 {phoneErr && (
                   <p className="mt-1 text-xs text-red-500">
@@ -369,7 +387,7 @@ export default function WelcomeScreen({
 
             <button
               type="submit"
-              disabled={!canSubmit}
+              disabled={!nameOk}
               className="w-full py-3 rounded-xl bg-primary text-surface font-medium text-sm hover:bg-primary-light disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {themeText.startChat}

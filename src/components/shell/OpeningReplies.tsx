@@ -17,8 +17,9 @@ export default function OpeningReplies({ replies, onSelect }: OpeningRepliesProp
         <button
           key={reply.label}
           type="button"
+          dir="auto"
           onClick={() => onSelect(reply.text)}
-          className="px-3.5 py-2 rounded-full border border-primary/40 bg-surface text-sm font-medium text-primary text-start hover:bg-accent-light transition-colors"
+          className="max-w-full [overflow-wrap:anywhere] px-3.5 py-2 rounded-full border border-primary/40 bg-surface text-sm font-medium text-primary text-start hover:bg-accent-light transition-colors"
         >
           {reply.label}
         </button>

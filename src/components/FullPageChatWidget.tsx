@@ -75,7 +75,9 @@ const POLLING_INTERVAL_MS = 2500;
 const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000; // 1 hour
 
 const detectTextDirection = (text: string): "ltr" | "rtl" => {
-  return HEBREW_REGEX.test(text.charAt(0)) ? "rtl" : "ltr";
+  // The first letter decides: a message may start with a number, an emoji or a bracket
+  const firstLetter = text.match(/\p{L}/u)?.[0] ?? "";
+  return HEBREW_REGEX.test(firstLetter) ? "rtl" : "ltr";
 };
 
 interface FullPageChatWidgetProps {
@@ -142,6 +144,8 @@ export default function FullPageChatWidget({
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
+    // A long opening message is read from its start
+    if (messages.length < 2) return;
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 

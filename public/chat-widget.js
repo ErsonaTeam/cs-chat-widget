@@ -380,6 +380,7 @@
       right: 20px;
       width: 380px;
       height: 640px;
+      max-height: calc(100vh - 110px);
       border: 1px solid rgba(0, 0, 0, 1);
       border-radius: 16px;
       box-shadow: 0 8px 12px rgba(0, 0, 0, 0.2);
