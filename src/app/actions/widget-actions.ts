@@ -14,6 +14,8 @@ export interface WidgetMessageData {
     // Welcome-screen guest contact (SCRUM-1089) carried as conversation metadata.
     guestPhone?: string;
     guestEmail?: string;
+    /** Set when the guest saw the hotel's own opening message: its language ('HE' | 'EN') */
+    openingLanguage?: string;
   };
   formData?: Record<string, string | boolean>;
 }

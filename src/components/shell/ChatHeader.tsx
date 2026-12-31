@@ -14,7 +14,15 @@ interface ChatHeaderProps {
   onReset?: () => void;
   /** Slot for the LanguageSelector (placed opposite the title/logo block) */
   rightSlot?: ReactNode;
+  /** See CLOSE_BUTTON_SPACE */
+  closeButtonSpace?: boolean;
 }
+
+/**
+ * On phones the hotel page's own close button floats over the top right corner of the
+ * embedded chat. The screen's width tells a phone apart: the desktop panel is as narrow.
+ */
+export const CLOSE_BUTTON_SPACE = '[@media(max-device-width:640px)]:pr-14';
 
 export default function ChatHeader({
   theme,
@@ -23,12 +31,17 @@ export default function ChatHeader({
   lang,
   onReset,
   rightSlot,
+  closeButtonSpace = false,
 }: ChatHeaderProps) {
   const effectiveLogo = logoUrl ?? theme.logoUrl;
   const title = hotelName ?? theme.text[lang].headerTitle;
 
   return (
-    <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-surface">
+    <header
+      className={`flex items-center justify-between px-4 py-3 border-b border-border bg-surface ${
+        closeButtonSpace ? CLOSE_BUTTON_SPACE : ''
+      }`}
+    >
       <div className="flex items-center gap-2.5 min-w-0">
         {effectiveLogo ? (
           <Image
@@ -43,10 +56,12 @@ export default function ChatHeader({
             <DefaultIcon size={16} />
           </div>
         )}
-        <span className="text-sm font-semibold text-text truncate">{title}</span>
+        <span dir="auto" className="text-sm font-semibold text-text leading-tight line-clamp-2">
+          {title}
+        </span>
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
         {rightSlot}
         {onReset && (
           <button
